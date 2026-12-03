@@ -41,7 +41,9 @@ npm test           # unit tests (Vitest)
 
 `npm test` runs the Vitest suite in `tests/` (jsdom, Vue Test Utils): `useApi`, the
 Axios interceptor, `DataTable` sorting and paging, session restore and logout, the
-route guard, and the confirm dialog. No backend or database is needed.
+route guard, the confirm dialog, date formatting and the table skeleton (34 tests).
+No backend or database is needed. The backend has its own API tests (`npm test` in
+`backend/`).
 
 ## Demo accounts
 
@@ -115,7 +117,7 @@ Logout clears both the token and the store.
    - Other hosts: add an equivalent rewrite rule to `index.html`.
    - `npm run serve` already does this locally.
 4. **CORS:** the backend must allow the deployed frontend origin
-   (`CORS_ORIGIN` in `backend/.env`, Sprint 3, task S1).
+   (`CORS_ORIGIN` in `backend/.env`, comma separated; task S1).
 
 Asset paths are resolved by Vite at build time with forward slashes, and file
 names in imports match the files exactly, so the build behaves the same on
