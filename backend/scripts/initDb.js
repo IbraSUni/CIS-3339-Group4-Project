@@ -9,6 +9,9 @@
 //   - the viewer and editor accounts from SEED_* variables (bcrypt-hashed)
 //   - 15+ sample services, clients and events, with event registrations
 //   - the indexes the API relies on
+//   - a second, separate test organization ("Riverside Clinic") with one
+//     client, event and service at fixed ids, used to demonstrate and test
+//     organization isolation (an org A user must get 404 for these records)
 // Reads backend/.env. Exits with a nonzero code on any configuration or
 // database problem so it can be used in scripts.
 const path = require('path');
@@ -17,6 +20,16 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 
 const RESET = process.argv.includes('--reset');
+
+// Fixed ids for the isolation demo organization, so the README, the Postman
+// collection and the presentation can reference them.
+const DEMO_ORG = {
+  orgId: '64e0380b3cc28d0876559999',
+  name: 'Riverside Clinic (isolation test org)',
+  clientId: '64f0000000000000000b0001',
+  eventId: '64f0000000000000000b0002',
+  serviceId: '64f0000000000000000b0003'
+};
 const SALT_ROUNDS = 10;
 
 // ---------- 1. configuration check ----------
@@ -191,6 +204,51 @@ async function main() {
   // Guarantee at least one registration even if the events already existed.
   await events.updateOne({ name: EVENT_NAMES[0], org }, { $addToSet: { attendees: clientDocs[0]._id } });
 
+  // Second organization for the isolation demo. Nobody can log in to it from
+  // this deployment (login is limited to ORG_ID); its records exist only so
+  // tests can prove org A cannot read or change them.
+  const demoOrg = new mongoose.Types.ObjectId(DEMO_ORG.orgId);
+  if (RESET) {
+    await Promise.all([
+      clients.deleteMany({ orgs: demoOrg }),
+      events.deleteMany({ org: demoOrg }),
+      services.deleteMany({ org: demoOrg })
+    ]);
+  }
+  await orgs.updateOne({ _id: demoOrg }, { $setOnInsert: { name: DEMO_ORG.name } }, { upsert: true });
+  await services.updateOne(
+    { _id: new mongoose.Types.ObjectId(DEMO_ORG.serviceId) },
+    { $setOnInsert: { name: 'Riverside Vaccination Drive', description: 'Belongs to the isolation test org.', status: 'Active', org: demoOrg } },
+    { upsert: true }
+  );
+  await clients.updateOne(
+    { _id: new mongoose.Types.ObjectId(DEMO_ORG.clientId) },
+    {
+      $setOnInsert: {
+        firstName: 'Riley',
+        lastName: 'Other-Org',
+        phoneNumber: { primary: '2815550199' },
+        address: { city: 'Pasadena', zip: '77506' },
+        orgs: [demoOrg]
+      }
+    },
+    { upsert: true }
+  );
+  await events.updateOne(
+    { _id: new mongoose.Types.ObjectId(DEMO_ORG.eventId) },
+    {
+      $setOnInsert: {
+        org: demoOrg,
+        name: 'Riverside Community Day',
+        date: new Date(today.getTime() + 14 * DAY),
+        services: [new mongoose.Types.ObjectId(DEMO_ORG.serviceId)],
+        address: { city: 'Pasadena' },
+        attendees: [new mongoose.Types.ObjectId(DEMO_ORG.clientId)]
+      }
+    },
+    { upsert: true }
+  );
+
   // Indexes the API relies on
   await users.collection.createIndex({ username: 1, org: 1 }, { unique: true, name: 'username_org_unique' });
   await clients.collection.createIndex({ orgs: 1, lastName: 1, firstName: 1 }, { name: 'org_name' });
@@ -212,6 +270,8 @@ async function main() {
     console.log(`  ${kind.padEnd(13)} ${totals[kind]} total (${counts.created[kind] || 0} created, ${counts.existing[kind] || 0} already there)`);
   }
   console.log(`  registrations ${totals.registrations}`);
+  console.log(`\nIsolation test org ${DEMO_ORG.orgId}: client ${DEMO_ORG.clientId}, event ${DEMO_ORG.eventId}, service ${DEMO_ORG.serviceId}`);
+  console.log('  (requests for these ids with an admin/user token must return 404)');
   console.log('\nLog in with:');
   for (const a of config.accounts) console.log(`  ${a.role.padEnd(7)} ${a.username} / ${a.password}`);
 }
