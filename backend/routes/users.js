@@ -1,42 +1,47 @@
-// This file contains all API endpoints for interacting with the "users" collection in the MongoDB database
+// Login endpoint for the "users" collection.
 const express = require('express');
-const router = express.Router();
-// import bcrypt for comparing password to hashed password
 const bcrypt = require('bcrypt');
-// import JWT (JSON Web Token) to create a web token to the user after a successful login - allows user to make API calls
 const jwt = require('jsonwebtoken');
-
-// import users data model schema
 const { users } = require('../models/models');
+const { asyncHandler, HttpError, badRequest } = require('../lib/errors');
 
-const org = process.env.ORG_ID;
+const router = express.Router();
 
-// API endpoint to handle login
-router.post('/login', async (req, res) => {
-  const { username, password } = req.body;
+// One message for every failed login, so the response never reveals whether
+// the username exists (task S1).
+const LOGIN_FAILED = 'Invalid username or password';
 
-  try {
-    const user = await users.findOne({ username: username, org: org });
-    if (!user) {
-      return res.status(400).json({ message: 'Invalid username' });
+// Compared against when the username does not exist, so a wrong username and
+// a wrong password take about the same time to answer.
+const DUMMY_HASH = '$2b$10$qu.bKyazPP/oZj0Inviy1uHrv7oG3B2JzLXvs9rfFQaQ6nYumg/4C';
+
+// POST /users/login  { username, password } -> { token }
+router.post(
+  '/login',
+  asyncHandler(async (req, res) => {
+    const { username, password } = req.body || {};
+    if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
+      throw badRequest('Username and password are required');
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(400).json({ message: 'Invalid username or password' });
+    // Each deployment serves one organization (ORG_ID); a user from another
+    // organization cannot log in to this instance.
+    const user = await users.findOne({ username, org: process.env.ORG_ID });
+    const passwordMatches = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
+    if (!user || !passwordMatches) {
+      throw new HttpError(401, LOGIN_FAILED);
     }
 
-    const payload = {
-      name: user.name,
-      role: user.role
-    };
-
-    // token expires in 30 days. This is not best security practice but still demonstrates how JWT work
-    const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '30d' });
+    // The token carries the organization so every later query can be scoped
+    // to it (withOrg). The frontend decodes username/role/exp for the UI; the
+    // server verifies the signature on every request.
+    const token = jwt.sign(
+      { sub: String(user._id), username: user.username, role: user.role, orgId: String(user.org) },
+      process.env.JWT_SECRET,
+      { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
+    );
     res.json({ token });
-  } catch (err) {
-    res.status(500).send('Server error');
-  }
-});
+  })
+);
 
 module.exports = router;
