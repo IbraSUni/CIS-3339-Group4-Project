@@ -4,6 +4,9 @@
 const mongoose = require('mongoose');
 const Schema = mongoose.Schema;
 
+// Keep the template's query behaviour and silence the Mongoose 7 warning.
+mongoose.set('strictQuery', false);
+
 // collection for org
 const orgDataSchema = new Schema(
   {
