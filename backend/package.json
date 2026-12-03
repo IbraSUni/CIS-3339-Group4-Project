@@ -8,7 +8,7 @@
     "dev": "nodemon app.js",
     "db:init": "node scripts/initDb.js",
     "db:reset": "node scripts/initDb.js --reset",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/api.test.js"
   },
   "dependencies": {
     "bcrypt": "^5.1.0",
@@ -24,8 +24,9 @@
     "eslint": "^8.47.0",
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-prettier": "^5.0.0",
+    "nodemon": "^3.1.0",
     "prettier": "^3.0.2",
-    "nodemon": "^3.1.0"
+    "supertest": "^6.3.4"
   },
   "eslintConfig": {
     "root": true,
@@ -52,5 +53,8 @@
     "plugins": [
       "prettier"
     ]
+  },
+  "engines": {
+    "node": ">=18"
   }
 }
