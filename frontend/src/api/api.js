@@ -38,9 +38,9 @@ export class ApiError extends Error {
 
 export const NETWORK_ERROR_MESSAGE = 'Unable to reach the server'
 
-// Pull one short message out of whatever the server sent back. The current
-// backend answers with plain strings or { message }; the Sprint 3 backend will
-// answer with { error }. All of those shapes are handled here and only here.
+// Pull one short message out of whatever the server sent back. The backend
+// answers errors with { error } (task B2); { message } and plain strings are
+// handled too. All of those shapes are handled here and only here.
 function messageFromResponse(response) {
   const body = response.data
   if (typeof body === 'string' && body.trim() !== '') {
@@ -82,8 +82,7 @@ apiClient.interceptors.response.use(
   }
 )
 
-// Success bodies are sometimes a plain string ("Client updated successfully")
-// and, for register/deregister in Sprint 3, { message }. Views use this to get
+// Success bodies are { message, ... } (or a plain string from older routes). Views use this to get
 // a toast-ready string from either shape.
 export function messageOf(body, fallback = 'Done') {
   if (typeof body === 'string' && body.trim() !== '') return body
@@ -145,8 +144,8 @@ export const createEvent = (eventData) => apiClient.post('/events', eventData).t
 export const updateEvent = (id, eventData) => apiClient.put(`/events/update/${id}`, eventData).then(data)
 
 // Register / deregister keep the template's route names and query parameters
-// (task B1). The reply is a string today and { message } or the updated event
-// after Sprint 3; callers pass it through messageOf().
+// (task B1). The reply is the updated event, or { message: 'Already registered' }
+// / { message: 'Not registered' } when there was nothing to change.
 export const registerAttendee = (eventId, clientId) =>
   apiClient.put('/events/register', {}, { params: { event: eventId, client: clientId } }).then(data)
 

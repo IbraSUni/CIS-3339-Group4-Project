@@ -16,8 +16,8 @@ const routes = [
   {
     path: '/',
     name: 'dashboard',
-    // The dashboard's data calls will require a token after Sprint 3 (S1),
-    // so the page itself now requires login.
+    // The dashboard's data calls require a token (S1), so the page itself
+    // requires login.
     meta: { requiresAuth: true },
     component: () => import('../views/home.vue')
   },
@@ -107,8 +107,8 @@ router.beforeEach((to) => {
   }
 
   // A viewer who types an editor-only URL is sent back to the dashboard.
-  // (The backend enforces the same rule with 403 in Sprint 3; this check is
-  // for the user experience, not security.)
+  // (The backend enforces the same rule with 403; this check is for the user
+  // experience, not security.)
   if (to.meta.requiresEditor && !user.isEditor) {
     useToast().warning('Editor access is required for that page.')
     return { name: 'dashboard' }

@@ -409,12 +409,14 @@ async function addClientToEvent() {
   if (!selected.length) return
   const results = await Promise.allSettled(selected.map((event) => registerAttendee(event._id, clientId.value)))
 
-  const failed = results
-    .map((result, i) => ({ result, event: selected[i] }))
-    .filter(({ result }) => result.status === 'rejected')
-  const succeeded = results.length - failed.length
+  const outcomes = results.map((result, i) => ({ result, event: selected[i] }))
+  const failed = outcomes.filter(({ result }) => result.status === 'rejected')
+  // the API answers { message: 'Already registered' } instead of adding a duplicate
+  const alreadyIn = outcomes.filter(({ result }) => result.status === 'fulfilled' && result.value?.message)
+  const added = results.length - failed.length - alreadyIn.length
 
-  if (succeeded) toast.success(`Client added to ${succeeded} event${succeeded === 1 ? '' : 's'}`)
+  if (added) toast.success(`Client added to ${added} event${added === 1 ? '' : 's'}`)
+  alreadyIn.forEach(({ result, event }) => toast.info(`${event.name}: ${result.value.message}`))
   failed.forEach(({ result, event }) => toast.error(`${event.name}: ${result.reason.message}`))
 
   eventsSelected.value = []
